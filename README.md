@@ -30,6 +30,8 @@ For example, on Ubuntu you can install these by running: `sudo apt install socat
 
 *SSH:*
 ```bash
+export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
+
 ssh_agent_ok() {
   [ -S "$SSH_AUTH_SOCK" ] || return 1
   SSH_AUTH_SOCK="$SSH_AUTH_SOCK" ssh-add -l >/dev/null 2>&1
