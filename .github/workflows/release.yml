@@ -15,6 +15,8 @@ jobs:
 
     - name: Check out code into the Go module directory
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0   # full history and tags, for the commit list below
 
     - name: Set up Go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -32,3 +34,19 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         RELEASE_TAG: ${{ github.event.release.tag_name }}
       run: gh release upload "$RELEASE_TAG" wsl2-ssh-pageant.exe.zip --clobber
+
+    # Generated release notes only list merged PRs, so commits pushed straight
+    # to main are missing. Append every non-merge commit since the previous tag.
+    - name: Append commit list to release notes
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASE_TAG: ${{ github.event.release.tag_name }}
+      run: |
+        body=$(gh release view "$RELEASE_TAG" --json body -q .body)
+        case "$body" in *"## Commits"*) exit 0 ;; esac
+        prev=$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)
+        {
+          printf '%s\n\n## Commits\n\n' "$body"
+          git log --no-merges --format='* %h %s (%an)' "${prev:+$prev..}$RELEASE_TAG"
+        } > notes.md
+        gh release edit "$RELEASE_TAG" --notes-file notes.md
